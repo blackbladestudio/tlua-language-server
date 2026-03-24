@@ -1,0 +1,54 @@
+-- UserService.tlua - User service and management
+
+local User = require("User")  -- Import User class - Go-to-definition should work on "User"
+
+local UserService = {}
+
+-- Store users in memory
+local users: table<number, User> = {}
+
+-- Create a new user
+function UserService.createUser(name: string, email: string): User?
+    -- Go-to-definition on "User:new" should jump to User.tlua
+    local user: User = User:new(name, email)
+    
+    if user:isValid() then  -- Go-to-definition on "isValid" should jump to User.tlua
+        users[user.id] = user
+        return user
+    end
+    return nil
+end
+
+-- Find user by ID
+function UserService.findUserById(id: number): User?
+    return users[id]
+end
+
+-- Update user email
+function UserService.updateUserEmail(id: number, email: string): boolean
+    local user: User? = users[id]
+    if user then
+        return user:setEmail(email)  -- Go-to-definition should jump to User.tlua setEmail method
+    end
+    return false
+end
+
+-- Get all users
+function UserService.getAllUsers(): User[]
+    local result: User[] = {}
+    for _, user in pairs(users) do
+        table.insert(result, user)
+    end
+    return result
+end
+
+-- Get user data for export
+function UserService.exportUser(id: number): table<string, any>?
+    local user: User? = users[id]
+    if user then
+        return user:toTable()  -- Go-to-definition should jump to User.tlua toTable method
+    end
+    return nil
+end
+
+return UserService

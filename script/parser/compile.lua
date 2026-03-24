@@ -239,6 +239,9 @@ local LocalLimit = 200
 
 local parseExp, parseAction
 
+-- TypingLua: forward declarations for type erasure functions
+local skipTypeAtom, skipTypeExpression, skipTypeAnnotation
+
 ---@class parser.state.err
 ---@field type string
 ---@field start? parser.position
@@ -603,6 +606,137 @@ end
 local function skipSpace(isAction)
     repeat until not skipNL()
             and  not skipComment(isAction)
+end
+
+-- ============================================================
+-- TypingLua: Type Erasure Functions
+-- These functions consume type annotations at the token level
+-- without creating any AST nodes, keeping the AST standard Lua.
+-- ============================================================
+
+--- TypingLua: Skip a single type atom.
+--- Handles: identifier, fun(...):R, parenthesized (T), and generic T<K,V>
+function skipTypeAtom()
+    local token = Tokens[Index + 1]
+    if not token then
+        return
+    end
+    -- Parenthesized type group: (T1, T2)
+    if token == '(' then
+        Index = Index + 2 -- consume '('
+        local depth = 1
+        while depth > 0 do
+            skipSpace()
+            local t = Tokens[Index + 1]
+            if not t then break end
+            if t == '(' then
+                depth = depth + 1
+            elseif t == ')' then
+                depth = depth - 1
+            end
+            Index = Index + 2
+        end
+        return
+    end
+    -- Must be a word token (type name, 'fun', 'table', etc.)
+    if not CharMapWord[ssub(token, 1, 1)] then
+        return
+    end
+    -- 'fun' keyword: fun(params): ReturnType
+    if token == 'fun' then
+        Index = Index + 2 -- consume 'fun'
+        skipSpace()
+        if Tokens[Index + 1] == '(' then
+            Index = Index + 2 -- consume '('
+            local depth = 1
+            while depth > 0 do
+                skipSpace()
+                local t = Tokens[Index + 1]
+                if not t then break end
+                if t == '(' then
+                    depth = depth + 1
+                elseif t == ')' then
+                    depth = depth - 1
+                end
+                if depth > 0 then
+                    Index = Index + 2
+                end
+            end
+            -- Now at ')', consume it
+            if Tokens[Index + 1] == ')' then
+                Index = Index + 2
+            end
+            -- Optional return type after ')'
+            skipSpace()
+            if Tokens[Index + 1] == ':' then
+                Index = Index + 2 -- consume ':'
+                skipSpace()
+                skipTypeExpression()
+            end
+        end
+        return
+    end
+    -- Regular type name (e.g. number, string, MyType)
+    Index = Index + 2 -- consume the identifier
+    -- Check for generic syntax: Type<K, V>
+    skipSpace()
+    if Tokens[Index + 1] == '<' then
+        Index = Index + 2 -- consume '<'
+        local depth = 1
+        while depth > 0 do
+            skipSpace()
+            local t = Tokens[Index + 1]
+            if not t then break end
+            if t == '<' then
+                depth = depth + 1
+            elseif t == '>' then
+                depth = depth - 1
+            end
+            Index = Index + 2
+        end
+    end
+end
+
+--- TypingLua: Skip a full type expression (recursive).
+--- Handles postfix [] and ?, and union |
+function skipTypeExpression()
+    -- Parse primary type atom
+    skipTypeAtom()
+    -- Parse postfix: [], ?
+    while true do
+        skipSpace()
+        local tok = Tokens[Index + 1]
+        if tok == '[' then
+            Index = Index + 2 -- consume '['
+            skipSpace()
+            if Tokens[Index + 1] == ']' then
+                Index = Index + 2 -- consume ']'
+            end
+        elseif tok == '?' then
+            Index = Index + 2 -- consume '?'
+        else
+            break
+        end
+    end
+    -- Parse union: |
+    skipSpace()
+    if Tokens[Index + 1] == '|' then
+        Index = Index + 2 -- consume '|'
+        skipSpace()
+        skipTypeExpression() -- recursive for right-hand side
+    end
+end
+
+--- TypingLua: Skip ': <type-expr>' annotation if present.
+--- Returns true if a type annotation was consumed.
+function skipTypeAnnotation()
+    if Tokens[Index + 1] ~= ':' then
+        return false
+    end
+    Index = Index + 2 -- consume ':'
+    skipSpace()
+    skipTypeExpression()
+    return true
 end
 
 local function expectAssign(isAction)
@@ -2470,6 +2604,8 @@ local function parseParams(params, isLambda)
                 }
             end
             Index = Index + 2
+            skipSpace()               -- TypingLua
+            skipTypeAnnotation()      -- TypingLua: skip ': type' on parameter
             goto CONTINUE
         end
         skipUnknownSymbol()
@@ -2589,6 +2725,38 @@ local function parseFunction(declareType, isAction)
         end
     else
         missSymbol '('
+    end
+    -- TypingLua: skip return type annotation ': type, type' or ': (type, type)'
+    if Tokens[Index + 1] == ':' then
+        Index = Index + 2 -- consume ':'
+        skipSpace()
+        -- Check for parenthesized return type group: (): (number, string)
+        if Tokens[Index + 1] == '(' then
+            -- Parenthesized return types — skipTypeAtom handles balanced parens
+            skipTypeAtom()
+        else
+            skipTypeExpression()
+            -- Handle multi-return: comma-separated types before function body
+            while true do
+                skipSpace()
+                if Tokens[Index + 1] ~= ',' then
+                    break
+                end
+                -- Lookahead: is next token a type name (not a keyword)?
+                local savedIndex = Index
+                Index = Index + 2 -- consume ','
+                skipSpace()
+                local nextTok = Tokens[Index + 1]
+                if nextTok and CharMapWord[ssub(nextTok, 1, 1)]
+                   and not KeyWord[nextTok] then
+                    skipTypeExpression()
+                else
+                    Index = savedIndex -- restore, not a return type continuation
+                    break
+                end
+            end
+        end
+        skipSpace(true)
     end
     parseActions()
     popChunk()
@@ -3053,6 +3221,8 @@ local function parseVarTails(parser, isLocal)
         return nil
     end
     if isLocal then
+        skipSpace()               -- TypingLua
+        skipTypeAnnotation()      -- TypingLua: skip ': type'
         createLocal(second, parseLocalAttrs())
     end
     skipSpace()
@@ -3067,6 +3237,8 @@ local function parseVarTails(parser, isLocal)
         return second
     end
     if isLocal then
+        skipSpace()               -- TypingLua
+        skipTypeAnnotation()      -- TypingLua: skip ': type'
         createLocal(third, parseLocalAttrs())
     end
     local rest = { third }
@@ -3083,6 +3255,8 @@ local function parseVarTails(parser, isLocal)
             return second, rest
         end
         if isLocal then
+            skipSpace()               -- TypingLua
+            skipTypeAnnotation()      -- TypingLua: skip ': type'
             createLocal(name, parseLocalAttrs())
         end
         rest[#rest+1] = name
@@ -3373,6 +3547,8 @@ local function parseLocal()
         missName()
         return nil
     end
+    skipSpace()               -- TypingLua
+    skipTypeAnnotation()      -- TypingLua: skip ': type'
     local loc = createLocal(name, parseLocalAttrs())
     loc.locPos = locPos
     loc.effect = maxinteger
@@ -4508,7 +4684,86 @@ local function parseLua()
     return main
 end
 
+-- TypingLua: Convert TypingLua syntax to LuaLS annotations
+local function preprocessTypingLua(lua)
+    -- Convert local name: type = value -> ---@type type\nlocal name = value
+    lua = lua:gsub('local%s+([%w_]+)%s*:%s*([^=]+)%s*=', function(name, typeExpr)
+        return '---@type ' .. typeExpr:match('^%s*(.-)%s*$') .. '\nlocal ' .. name .. ' ='
+    end)
+    
+    -- Convert function with parameters and return type
+    lua = lua:gsub('function%s+([%w_.]+)%s*%(([^)]*)%)%s*:%s*([^\r\n]+)', function(funcName, params, returnType)
+        local cleanParams = {}
+        local paramDocs = {}
+        
+        -- Parse parameters
+        if params and params ~= '' then
+            for rawParam in params:gmatch('[^,]+') do
+                local param = rawParam:match('^%s*(.-)%s*$') -- trim
+                if param:match(':') then
+                    local name, typeExpr = param:match('([%w_]+)%s*:%s*(.+)')
+                    if name and typeExpr then
+                        table.insert(cleanParams, name)
+                        table.insert(paramDocs, '---@param ' .. name .. ' ' .. typeExpr:match('^%s*(.-)%s*$'))
+                    end
+                else
+                    table.insert(cleanParams, param)
+                end
+            end
+        end
+        
+        -- Add return type annotation
+        local returnDoc = '---@return ' .. returnType:match('^%s*(.-)%s*$')
+        
+        -- Build documentation
+        local docs = {}
+        for _, paramDoc in ipairs(paramDocs) do
+            table.insert(docs, paramDoc)
+        end
+        table.insert(docs, returnDoc)
+        
+        local docString = table.concat(docs, '\n') .. '\n'
+        return docString .. 'function ' .. funcName .. '(' .. table.concat(cleanParams, ', ') .. ')'
+    end)
+    
+    -- Convert function parameters only (no return type): name: type -> name (and add @param)
+    lua = lua:gsub('function%s+([%w_.]+)%s*%(([^)]*)%)', function(funcName, params)
+        -- Skip if this was already handled by the return-type pattern above
+        if params:match(':') then
+            local cleanParams = {}
+            local paramDocs = {}
+            
+            for rawParam in params:gmatch('[^,]+') do
+                local param = rawParam:match('^%s*(.-)%s*$') -- trim
+                if param:match(':') then
+                    local name, typeExpr = param:match('([%w_]+)%s*:%s*(.+)')
+                    if name and typeExpr then
+                        table.insert(cleanParams, name)
+                        table.insert(paramDocs, '---@param ' .. name .. ' ' .. typeExpr:match('^%s*(.-)%s*$'))
+                    end
+                else
+                    table.insert(cleanParams, param)
+                end
+            end
+            
+            local docString = ''
+            if #paramDocs > 0 then
+                docString = table.concat(paramDocs, '\n') .. '\n'
+            end
+            
+            return docString .. 'function ' .. funcName .. '(' .. table.concat(cleanParams, ', ') .. ')'
+        end
+    end)
+    
+    return lua
+end
+
 local function initState(lua, version, options)
+    -- TypingLua: Preprocess the content
+    if options and options.uri and options.uri:match('%.tlua$') then
+        lua = preprocessTypingLua(lua)
+    end
+    
     Lua                 = lua
     Line                = 0
     LineOffset          = 1

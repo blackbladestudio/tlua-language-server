@@ -1,0 +1,49 @@
+-- 类型推断测试文件
+-- 测试各种类型注解和推断情况
+
+-- 基本类型注解 - 应该显示准确的类型
+local name: string = "Alice"        -- hover 应显示: local name: string
+local age: number = 30              -- hover 应显示: local age: number  
+local active: boolean = true        -- hover 应显示: local active: boolean
+
+-- 联合类型
+local status: "pending" | "done" | "error" = "pending"  -- hover 应显示联合类型
+
+-- 数组类型
+local numbers: number[] = {1, 2, 3, 4, 5}  -- hover 应显示: local numbers: number[]
+local names: string[] = {"Alice", "Bob"}    -- hover 应显示: local names: string[]
+
+-- 可选类型
+local optional: string? = nil              -- hover 应显示: local optional: string?
+
+-- 复杂类型
+local config: table<string, number> = {}   -- hover 应显示: local config: table<string, number>
+
+-- 函数类型注解
+local callback: fun(data: string): boolean -- hover 应显示函数签名
+
+-- 函数定义 - 参数和返回类型
+function processUser(user: string, age: number): string  -- hover 应显示完整函数签名
+    local result: string = "User: " .. user .. ", Age: " .. age
+    return result  -- 这里的 result 应该显示为 local result: string
+end
+
+-- 方法定义
+local User = {}
+function User:getName(prefix: string): string  -- 方法签名应该正确
+    return prefix .. self.name
+end
+
+-- 类型推断 - 不带注解的变量
+local inferredString = "hello"      -- 应该推断为 string
+local inferredNumber = 42           -- 应该推断为 number
+local inferredTable = {a = 1, b = 2} -- 应该推断为 table
+
+-- 函数调用结果的类型推断
+local result = processUser("Bob", 25)  -- 应该显示为 string（函数返回类型）
+
+-- 表达式类型推断
+local sum = age + 10                -- 应该推断为 number
+local greeting = "Hello " .. name   -- 应该推断为 string
+
+print("测试各个变量和函数的 hover 信息是否正确显示类型")

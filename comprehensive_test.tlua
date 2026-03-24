@@ -1,0 +1,41 @@
+-- TypingLua comprehensive test file
+
+-- Basic type annotations
+local name: string = "Alice"
+local age: number = 25
+local isValid: boolean = true
+
+-- Union types
+local status: "pending" | "approved" | "rejected" = "pending"
+
+-- Function with typed parameters and return
+function greet(user: string, count: number): string
+    return "Hello " .. user .. " x" .. tostring(count)
+end
+
+-- Function with union return type
+function processRequest(): "success" | "error"
+    if math.random() > 0.5 then
+        return "success"
+    else
+        return "error"
+    end
+end
+
+-- Function returning a table type
+function processUser(name: string, age: number): {name: string, age: number, valid: boolean}
+    return {
+        name = name,
+        age = age,
+        valid = age >= 18
+    }
+end
+
+-- Variable that uses function return
+local greeting: string = greet("Bob", 3)
+local result = processUser("Bob", 25)  -- This should infer the table type
+local status: "success" | "error" = processRequest()
+
+-- Test type inference
+local inferredName = "Test"  -- should be inferred as string
+local inferredAge = 42       -- should be inferred as number

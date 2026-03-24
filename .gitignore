@@ -6,3 +6,7 @@
 !/meta/3rd
 !/meta/whimsical
 /bin*
+
+# VSCode extension
+/vscode-tlua/node_modules/
+/vscode-tlua/out/

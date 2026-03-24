@@ -156,5 +156,13 @@
 				"stderr",
 			],
 		},
+		{
+			"name": "🍉tlua_extension",
+			"type": "extensionHost",
+			"request": "launch",
+			"args": [
+				"--extensionDevelopmentPath=${workspaceFolder}/vscode-tlua"
+			]
+		}
 	]
 }

@@ -1,0 +1,52 @@
+-- Integration Test: Hover information on typed variables
+
+-- Basic typed variables for hover testing
+local userName: string = "Alice"  -- Hover over "userName" should show: local userName: string
+local userAge: number = 30        -- Hover over "userAge" should show: local userAge: number
+local isActive: boolean = true    -- Hover over "isActive" should show: local isActive: boolean
+
+-- Union types
+local status: "pending" | "complete" | "failed" = "pending"  -- Should show union type info
+
+-- Complex types
+local userList: table<string, User> = {}  -- Should show generic table type
+local callback: fun(data: string): boolean  -- Should show function signature
+
+-- Array types
+local numbers: number[] = {1, 2, 3}  -- Should show array type
+local names: string[] = {"Alice", "Bob", "Charlie"}
+
+-- Function with typed parameters - hover on parameters should show their types
+function processUser(user: User, options: ProcessOptions): Result
+    -- Hover over "user" parameter should show: parameter user: User
+    -- Hover over "options" parameter should show: parameter options: ProcessOptions
+    local result: Result = {
+        success = true,
+        data = user
+    }
+    return result  -- Hover over "result" should show: local result: Result
+end
+
+-- Method definition with return type
+function User:validateEmail(email: string): boolean
+    -- Hover over "email" parameter should show: parameter email: string
+    -- Hover over method name should show return type: boolean
+    return email:match("@") ~= nil
+end
+
+-- Optional types
+local optionalName: string? = nil  -- Should show optional string type
+local optionalUser: User? = nil    -- Should show optional User type
+
+-- Nested function types
+local complexHandler: fun(
+    validator: fun(input: any): boolean,
+    processor: fun(input: any): Result
+): fun(data: string): Result?
+
+-- Test scenarios for hover:
+-- 1. Hover over variable names should show their declared types
+-- 2. Hover over function parameters should show parameter types  
+-- 3. Hover over function names should show signatures with return types
+-- 4. Hover over method calls should show method signatures
+-- 5. Hover over complex nested types should be readable

@@ -1,0 +1,22 @@
+-- 手动转换的测试文件，验证 LuaLS 注释是否改进类型推断
+
+---@type string
+local name = "Alice"
+
+---@type "pending"|"done"
+local status = "pending"
+
+---@type number[]
+local numbers = {1, 2, 3}
+
+---@param user string
+---@param age number
+---@return string
+function processUser(user, age)
+    return user .. tostring(age)
+end
+
+---@type string
+local result = processUser("Bob", 25)
+
+print("测试转换后的类型推断")

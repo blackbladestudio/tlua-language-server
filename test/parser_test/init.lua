@@ -12,6 +12,7 @@ local function main()
     --unitTest 'lines'
     unitTest 'grammar_check'
     unitTest 'syntax_check'
+    unitTest 'type_erasure'
     --unitTest 'guide'
     --unitTest 'perform'
 

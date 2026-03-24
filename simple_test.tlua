@@ -1,0 +1,9 @@
+-- Simple test
+local name: string = "test"
+local age: number = 42
+
+function greet(user: string): string
+    return "Hello " .. user
+end
+
+local result = greet("World")

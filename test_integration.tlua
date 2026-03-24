@@ -1,0 +1,65 @@
+-- Integration Test File for TypingLua VSCode Extension
+-- This file tests various type annotation features
+
+-- Basic type annotations
+local name: string = "TypingLua"
+local age: number = 25
+local isActive: boolean = true
+
+-- Union types
+local status: "pending" | "completed" | "failed" = "pending"
+
+-- Array types
+local numbers: number[] = {1, 2, 3, 4, 5}
+
+-- Optional types
+local optionalValue: string? = nil
+
+-- Generic table types
+local userMap: table<string, User> = {}
+
+-- Function signature types
+local callback: fun(data: string): boolean
+
+-- Function with type annotations
+function processUser(user: User, callback: fun(u: User): void): boolean
+    if user.name and user.age then
+        callback(user)
+        return true
+    end
+    return false
+end
+
+-- Method with return type annotation
+function User:getName(): string
+    return self.name or ""
+end
+
+-- Complex nested types
+function createHandler(
+    validator: fun(data: any): boolean,
+    processor: fun(data: any): Result
+): fun(input: string): Result?
+    return function(input: string): Result?
+        if validator(input) then
+            return processor(input)
+        end
+        return nil
+    end
+end
+
+-- Multiple return types
+function parseCoordinates(input: string): (number, number)?
+    local x, y = input:match("(%d+),(%d+)")
+    if x and y then
+        return tonumber(x), tonumber(y)
+    end
+    return nil
+end
+
+-- Table with typed fields (should work with existing Lua semantics)
+local config = {
+    timeout = 5000,
+    retries = 3,
+    enabled = true
+}

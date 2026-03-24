@@ -153,6 +153,9 @@ end, function (self, value)
         return t
     end
     if type(value) == 'string' then
+        if not self.sep then
+            return { [value] = true }
+        end
         local t = {}
         for s in value:gmatch('[^' .. self.sep .. ']+') do
             t[s] = true

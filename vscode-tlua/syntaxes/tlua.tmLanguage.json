@@ -1,0 +1,374 @@
+{
+  "$schema": "https://raw.githubusercontent.com/martinring/tmlanguage/master/tmlanguage.json",
+  "name": "TypingLua",
+  "scopeName": "source.tlua",
+  "patterns": [
+    { "include": "#comment" },
+    { "include": "#string" },
+    { "include": "#number" },
+    { "include": "#keyword" },
+    { "include": "#function-definition" },
+    { "include": "#local-declaration" },
+    { "include": "#operator" },
+    { "include": "#constant" },
+    { "include": "#function-call" },
+    { "include": "#variable" }
+  ],
+  "repository": {
+    "comment": {
+      "patterns": [
+        {
+          "name": "comment.block.tlua",
+          "begin": "--\\[\\[",
+          "end": "\\]\\]",
+          "captures": {
+            "0": { "name": "punctuation.definition.comment.tlua" }
+          }
+        },
+        {
+          "name": "comment.line.double-dash.tlua",
+          "match": "--.*$",
+          "captures": {
+            "0": { "name": "punctuation.definition.comment.tlua" }
+          }
+        }
+      ]
+    },
+
+    "string": {
+      "patterns": [
+        {
+          "name": "string.quoted.block.tlua",
+          "begin": "\\[\\[",
+          "end": "\\]\\]"
+        },
+        {
+          "name": "string.quoted.double.tlua",
+          "begin": "\"",
+          "end": "\"",
+          "patterns": [
+            {
+              "name": "constant.character.escape.tlua",
+              "match": "\\\\."
+            }
+          ]
+        },
+        {
+          "name": "string.quoted.single.tlua",
+          "begin": "'",
+          "end": "'",
+          "patterns": [
+            {
+              "name": "constant.character.escape.tlua",
+              "match": "\\\\."
+            }
+          ]
+        }
+      ]
+    },
+
+    "number": {
+      "patterns": [
+        {
+          "name": "constant.numeric.hex.tlua",
+          "match": "\\b0[xX][0-9a-fA-F_]+(\\.[0-9a-fA-F_]+)?([pP][+-]?[0-9]+)?\\b"
+        },
+        {
+          "name": "constant.numeric.float.tlua",
+          "match": "\\b[0-9]+\\.[0-9]*([eE][+-]?[0-9]+)?\\b|\\b[0-9]*\\.[0-9]+([eE][+-]?[0-9]+)?\\b|\\b[0-9]+[eE][+-]?[0-9]+\\b"
+        },
+        {
+          "name": "constant.numeric.integer.tlua",
+          "match": "\\b[0-9]+\\b"
+        }
+      ]
+    },
+
+    "constant": {
+      "patterns": [
+        {
+          "name": "constant.language.boolean.true.tlua",
+          "match": "\\btrue\\b"
+        },
+        {
+          "name": "constant.language.boolean.false.tlua",
+          "match": "\\bfalse\\b"
+        },
+        {
+          "name": "constant.language.nil.tlua",
+          "match": "\\bnil\\b"
+        }
+      ]
+    },
+
+    "keyword": {
+      "patterns": [
+        {
+          "name": "keyword.control.tlua",
+          "match": "\\b(break|do|else|elseif|end|for|goto|if|in|repeat|return|then|until|while)\\b"
+        },
+        {
+          "name": "keyword.local.tlua",
+          "match": "\\blocal\\b"
+        },
+        {
+          "name": "keyword.operator.logical.tlua",
+          "match": "\\b(and|or|not)\\b"
+        },
+        {
+          "name": "keyword.other.tlua",
+          "match": "\\b(self)\\b"
+        }
+      ]
+    },
+
+    "operator": {
+      "patterns": [
+        {
+          "name": "keyword.operator.tlua",
+          "match": "\\+|-|%|#|\\*|\\/|\\^|==?|~=|<=?|>=?|(?<!\\.)\\.{2}(?!\\.)"
+        }
+      ]
+    },
+
+    "type-annotation": {
+      "comment": "Matches ': <type-expression>' after variable names or closing parens",
+      "begin": "(:)\\s*",
+      "beginCaptures": {
+        "1": { "name": "punctuation.separator.type.tlua" }
+      },
+      "end": "(?=[=,;)\\}\\]\\n]|\\b(?:do|then|end|else|elseif|local|return|if|for|while|repeat|until|break|goto|in|function)\\b)",
+      "patterns": [
+        { "include": "#type-expression" }
+      ]
+    },
+
+    "type-expression": {
+      "patterns": [
+        { "include": "#type-fun" },
+        { "include": "#type-paren" },
+        { "include": "#type-union-op" },
+        { "include": "#type-optional" },
+        { "include": "#type-array-suffix" },
+        { "include": "#type-generic" },
+        { "include": "#type-name" },
+        { "include": "#comment" }
+      ]
+    },
+
+    "type-fun": {
+      "comment": "Function signature type: fun(params): rettype",
+      "begin": "\\b(fun)\\s*(\\()",
+      "beginCaptures": {
+        "1": { "name": "keyword.type.function.tlua" },
+        "2": { "name": "punctuation.definition.parameters.begin.tlua" }
+      },
+      "end": "(\\))(\\s*:\\s*)?",
+      "endCaptures": {
+        "1": { "name": "punctuation.definition.parameters.end.tlua" },
+        "2": { "name": "punctuation.separator.type.tlua" }
+      },
+      "patterns": [
+        { "include": "#type-expression" },
+        {
+          "name": "punctuation.separator.comma.tlua",
+          "match": ","
+        },
+        {
+          "name": "punctuation.separator.type.tlua",
+          "match": ":"
+        },
+        {
+          "name": "variable.parameter.tlua",
+          "match": "\\b[a-zA-Z_]\\w*\\b(?=\\s*:)"
+        }
+      ]
+    },
+
+    "type-paren": {
+      "begin": "(\\()(?=.*\\))",
+      "beginCaptures": {
+        "1": { "name": "punctuation.definition.type.begin.tlua" }
+      },
+      "end": "(\\))",
+      "endCaptures": {
+        "1": { "name": "punctuation.definition.type.end.tlua" }
+      },
+      "patterns": [
+        { "include": "#type-expression" },
+        {
+          "name": "punctuation.separator.comma.tlua",
+          "match": ","
+        }
+      ]
+    },
+
+    "type-name": {
+      "name": "entity.name.type.tlua",
+      "match": "\\b[a-zA-Z_]\\w*\\b"
+    },
+
+    "type-generic": {
+      "begin": "(<)",
+      "beginCaptures": {
+        "1": { "name": "punctuation.definition.generic.begin.tlua" }
+      },
+      "end": "(>)",
+      "endCaptures": {
+        "1": { "name": "punctuation.definition.generic.end.tlua" }
+      },
+      "patterns": [
+        { "include": "#type-expression" },
+        {
+          "name": "punctuation.separator.comma.tlua",
+          "match": ","
+        }
+      ]
+    },
+
+    "type-union-op": {
+      "name": "keyword.operator.type.union.tlua",
+      "match": "\\|"
+    },
+
+    "type-optional": {
+      "name": "keyword.operator.type.optional.tlua",
+      "match": "\\?"
+    },
+
+    "type-array-suffix": {
+      "name": "punctuation.definition.type.array.tlua",
+      "match": "\\[\\]"
+    },
+
+    "function-definition": {
+      "patterns": [
+        {
+          "comment": "local function with optional return type",
+          "begin": "\\b(local)\\s+(function)\\s+([a-zA-Z_]\\w*)?\\s*(\\()",
+          "beginCaptures": {
+            "1": { "name": "keyword.local.tlua" },
+            "2": { "name": "keyword.control.function.tlua" },
+            "3": { "name": "entity.name.function.tlua" },
+            "4": { "name": "punctuation.definition.parameters.begin.tlua" }
+          },
+          "end": "(\\))",
+          "endCaptures": {
+            "1": { "name": "punctuation.definition.parameters.end.tlua" }
+          },
+          "patterns": [
+            { "include": "#function-params" }
+          ]
+        },
+        {
+          "comment": "function (named / method) with optional return type",
+          "begin": "\\b(function)\\s+([a-zA-Z_]\\w*(?:[.:]\\w+)*)\\s*(\\()",
+          "beginCaptures": {
+            "1": { "name": "keyword.control.function.tlua" },
+            "2": { "name": "entity.name.function.tlua" },
+            "3": { "name": "punctuation.definition.parameters.begin.tlua" }
+          },
+          "end": "(\\))",
+          "endCaptures": {
+            "1": { "name": "punctuation.definition.parameters.end.tlua" }
+          },
+          "patterns": [
+            { "include": "#function-params" }
+          ]
+        },
+        {
+          "comment": "anonymous function",
+          "begin": "\\b(function)\\s*(\\()",
+          "beginCaptures": {
+            "1": { "name": "keyword.control.function.tlua" },
+            "2": { "name": "punctuation.definition.parameters.begin.tlua" }
+          },
+          "end": "(\\))",
+          "endCaptures": {
+            "1": { "name": "punctuation.definition.parameters.end.tlua" }
+          },
+          "patterns": [
+            { "include": "#function-params" }
+          ]
+        }
+      ]
+    },
+
+    "function-params": {
+      "patterns": [
+        {
+          "name": "constant.language.varargs.tlua",
+          "match": "\\.\\.\\."
+        },
+        { "include": "#type-annotation" },
+        {
+          "name": "variable.parameter.tlua",
+          "match": "\\b[a-zA-Z_]\\w*\\b"
+        },
+        {
+          "name": "punctuation.separator.comma.tlua",
+          "match": ","
+        }
+      ]
+    },
+
+    "local-declaration": {
+      "comment": "local variable declarations with optional type annotations",
+      "begin": "\\b(local)\\b",
+      "beginCaptures": {
+        "1": { "name": "keyword.local.tlua" }
+      },
+      "end": "(?=[=;]|$)",
+      "patterns": [
+        {
+          "name": "keyword.control.function.tlua",
+          "match": "\\bfunction\\b"
+        },
+        { "include": "#type-annotation" },
+        {
+          "name": "variable.other.local.tlua",
+          "match": "\\b[a-zA-Z_]\\w*\\b"
+        },
+        {
+          "name": "punctuation.separator.comma.tlua",
+          "match": ","
+        }
+      ]
+    },
+
+    "return-type-annotation": {
+      "comment": "Return type after closing paren: ): type",
+      "begin": "(\\))\\s*(:)\\s*",
+      "beginCaptures": {
+        "1": { "name": "punctuation.definition.parameters.end.tlua" },
+        "2": { "name": "punctuation.separator.type.tlua" }
+      },
+      "end": "(?=\\s*$|\\bdo\\b|\\bthen\\b|\\bend\\b|\\blocal\\b|\\breturn\\b|\\bif\\b|\\bfor\\b|\\bwhile\\b|\\brepeat\\b)",
+      "patterns": [
+        { "include": "#type-expression" },
+        {
+          "name": "punctuation.separator.comma.tlua",
+          "match": ","
+        }
+      ]
+    },
+
+    "function-call": {
+      "patterns": [
+        {
+          "name": "entity.name.function.call.tlua",
+          "match": "\\b([a-zA-Z_]\\w*)\\s*(?=\\()"
+        }
+      ]
+    },
+
+    "variable": {
+      "patterns": [
+        {
+          "name": "variable.other.tlua",
+          "match": "\\b[a-zA-Z_]\\w*\\b"
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,48 @@
+-- 全面的类型推断测试
+
+-- 1. 基本类型（已经工作良好）
+local name: string = "Alice"        -- 应显示: local name: string = "Alice"
+local age: number = 30              -- 应显示: local age: number = 30
+local active: boolean = true        -- 应显示: local active: boolean = true
+
+-- 2. 联合类型 - 这里可能有问题
+local status: "pending" | "done" = "pending"  -- 悬停看类型信息
+
+-- 3. 数组类型
+local numbers: number[] = {1, 2, 3}  -- 悬停看是否显示数组类型
+local items: string[] = {"a", "b"}   -- 悬停看类型
+
+-- 4. 可选类型
+local optional: string? = nil        -- 悬停看可选类型显示
+
+-- 5. 复杂类型
+local config: table<string, number> = {}  -- 悬停看泛型类型
+
+-- 6. 函数类型
+local handler: fun(data: string): boolean  -- 悬停看函数签名
+
+-- 7. 函数参数类型推断
+function processUser(user: string, count: number): string
+    -- 悬停在 user 和 count 上看参数类型
+    local result: string = user .. tostring(count)
+    return result  -- 悬停在 result 上
+end
+
+-- 8. 函数返回值类型推断
+local result = processUser("Bob", 25)  -- 悬停在 result 上，应该显示返回类型
+
+-- 9. 没有类型注解的变量（纯类型推断）
+local inferred1 = "hello"      -- 应该推断为 string
+local inferred2 = 42           -- 应该推断为 number
+local inferred3 = true         -- 应该推断为 boolean
+local inferred4 = {}           -- 悬停看推断类型
+
+-- 10. 表达式类型推断
+local sum = age + 10           -- 应该推断为 number
+local greeting = "Hello " .. name  -- 应该推断为 string
+
+-- 11. 方法调用类型推断
+local len = name:len()         -- 应该推断为 number（字符串长度）
+local upper = name:upper()     -- 应该推断为 string
+
+print("测试所有变量的悬停信息")

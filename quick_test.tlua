@@ -1,0 +1,35 @@
+-- Quick Test: 验证 TypingLua 核心功能
+-- 如果这个文件能正常解析，说明 type erasure 功能工作正常
+
+-- 1. 基本类型注解
+local name: string = "TypingLua"
+local age: number = 25
+local active: boolean = true
+
+-- 2. 联合类型
+local status: "ready" | "pending" | "done" = "ready"
+
+-- 3. 数组类型
+local numbers: number[] = {1, 2, 3}
+
+-- 4. 函数类型注解
+function greet(user: string, times: number): string
+    local result = ""
+    for i = 1, times do
+        result = result .. "Hello " .. user .. "! "
+    end
+    return result
+end
+
+-- 5. 复杂类型
+local config: table<string, any> = {
+    timeout = 5000,
+    retries = 3
+}
+
+-- 6. 可选类型
+local optional: string? = nil
+
+-- 如果运行没有语法错误，说明解析器修改成功
+print(greet(name, 3))
+print("Types parsed successfully!")

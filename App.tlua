@@ -1,0 +1,55 @@
+-- App.tlua - Main application file
+
+local User = require("User")          -- Go-to-definition should work
+local UserService = require("UserService")  -- Go-to-definition should work
+
+-- Application state
+local app = {
+    name = "TypingLua User Manager",
+    version = "1.0.0"
+}
+
+-- Initialize the application
+function app.init(): void
+    print("Starting " .. app.name .. " v" .. app.version)
+end
+
+-- Demo function showing cross-file references
+function app.demo(): void
+    -- Create users using UserService - Go-to-definition on methods should work
+    local user1: User? = UserService.createUser("Alice", "alice@example.com")
+    local user2: User? = UserService.createUser("Bob", "bob@example.com")
+    
+    if user1 then
+        print("Created user: " .. user1:getName())  -- Go-to-definition should jump to User.tlua
+        
+        -- Update email - Go-to-definition should work
+        local success: boolean = UserService.updateUserEmail(user1.id, "alice.new@example.com")
+        print("Email update " .. (success and "successful" or "failed"))
+    end
+    
+    -- Get all users
+    local allUsers: User[] = UserService.getAllUsers()
+    print("Total users: " .. #allUsers)
+    
+    -- Export user data
+    for _, user in ipairs(allUsers) do
+        local userData: table<string, any>? = UserService.exportUser(user.id)
+        if userData then
+            print("User data exported for: " .. userData.name)
+        end
+    end
+end
+
+-- Start the application
+app.init()
+app.demo()
+
+-- Test scenarios for Go-to-definition:
+-- 1. require("User") should jump to User.tlua
+-- 2. require("UserService") should jump to UserService.tlua  
+-- 3. UserService.createUser should jump to UserService.tlua createUser function
+-- 4. user1:getName() should jump to User.tlua getName method
+-- 5. UserService.updateUserEmail should jump to UserService.tlua
+-- 6. UserService.getAllUsers should jump to UserService.tlua
+-- 7. UserService.exportUser should jump to UserService.tlua

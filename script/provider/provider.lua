@@ -142,7 +142,10 @@ m.register 'initialized'{
     function (params)
         local _ <close> = progress.create(workspace.getFirstScope().uri, lang.script.WINDOW_INITIALIZING, 0.5)
         --- 传递`.luarc.doc.json`文件所在的文件夹路径
-        m.updateConfig(params and params.luarcParentUri)
+        local ok, err = pcall(m.updateConfig, params and params.luarcParentUri)
+        if not ok then
+            log.error('Failed to update config during initialization: ' .. tostring(err))
+        end
         local registrations = {}
 
         if client.getAbility 'workspace.didChangeConfiguration.dynamicRegistration' then

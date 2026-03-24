@@ -1,0 +1,22 @@
+-- 创建一个 LuaLS 兼容的测试文件
+-- 手动添加 LuaLS 类型注释来验证是否工作
+
+---@type "pending"|"done"|"error"
+local status = "pending"  -- 悬停应显示联合类型
+
+---@type fun(data: string): boolean
+local handler = function() end  -- 悬停应显示函数签名
+
+---@type string
+---@param user string
+---@param count number
+---@return string
+local function processUser(user, count)
+    local result = user .. tostring(count)
+    return result
+end
+
+---@type string
+local result = processUser("Bob", 25)  -- 悬停应显示 string 类型
+
+print("测试 LuaLS 原生注释是否工作")

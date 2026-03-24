@@ -1,0 +1,47 @@
+-- User.tlua - User class definition
+
+local User = {}
+User.__index = User
+
+-- User constructor
+function User:new(name: string, email: string): User
+    local user = {
+        name = name or "",
+        email = email or "",
+        id = math.random(1000, 9999),
+        createdAt = os.time()
+    }
+    setmetatable(user, User)
+    return user
+end
+
+-- Get user's name
+function User:getName(): string
+    return self.name
+end
+
+-- Set user's email with validation
+function User:setEmail(email: string): boolean
+    if email:match("@") then
+        self.email = email
+        return true
+    end
+    return false
+end
+
+-- Check if user is valid
+function User:isValid(): boolean
+    return self.name ~= "" and self.email ~= "" and self.email:match("@") ~= nil
+end
+
+-- Get user info as table
+function User:toTable(): table<string, any>
+    return {
+        name = self.name,
+        email = self.email,
+        id = self.id,
+        createdAt = self.createdAt
+    }
+end
+
+return User

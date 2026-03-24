@@ -633,6 +633,7 @@ function m.compileStateAsync(uri, callback)
         special           = config.get(uri, 'Lua.runtime.special'),
         unicodeName       = config.get(uri, 'Lua.runtime.unicodeName'),
         nonstandardSymbol = util.arrayToHash(config.get(uri, 'Lua.runtime.nonstandardSymbol')),
+        uri               = uri,  -- TypingLua: pass URI for file extension detection
     }
 
     ---@type brave.param.compile
@@ -819,6 +820,10 @@ end
 ---@return boolean
 function m.isLua(uri)
     if util.stringEndWith(uri:lower(), '.lua') then
+        return true
+    end
+    -- TypingLua: also recognize .tlua files as Lua
+    if util.stringEndWith(uri:lower(), '.tlua') then
         return true
     end
     -- check customed assoc, e.g. `*.lua.txt = *.lua`

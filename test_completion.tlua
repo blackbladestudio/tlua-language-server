@@ -1,0 +1,63 @@
+-- Integration Test: Auto-completion with typed declarations
+
+-- Define a User class/table structure
+local User = {}
+User.__index = User
+
+function User:new(name, age)
+    local user = {
+        name = name or "",
+        age = age or 0,
+        email = "",
+        active = true
+    }
+    setmetatable(user, User)
+    return user
+end
+
+function User:getName(): string
+    return self.name
+end
+
+function User:setEmail(email: string): void
+    self.email = email
+end
+
+function User:isActive(): boolean
+    return self.active
+end
+
+-- Test 1: Completion after typed local declaration
+local user: User = User:new("Alice", 30)
+-- At this point, typing "user:" should show completion with getName, setEmail, isActive methods
+
+-- Test 2: String methods completion
+local message: string = "Hello, TypingLua!"
+-- Typing "message:" should show string methods like gsub, match, find, etc.
+
+-- Test 3: Array/table completion  
+local numbers: number[] = {1, 2, 3, 4, 5}
+-- Typing "numbers:" or "numbers[" should provide appropriate completions
+
+-- Test 4: Function parameter completion
+function processUsers(users: User[], callback: fun(u: User): void): void
+    for _, user in ipairs(users) do
+        -- Inside this function, "user:" should provide User method completions
+        -- "users:" should provide array-like completions
+        callback(user)
+    end
+end
+
+-- Test 5: Return type enforcement and completion
+function createUser(name: string, age: number): User
+    local newUser = User:new(name, age)
+    -- Typing "newUser:" should show User methods
+    return newUser
+end
+
+-- Test completion scenarios:
+-- 1. user.| (should show name, age, email, active properties)
+-- 2. user:| (should show getName, setEmail, isActive methods)
+-- 3. message:| (should show string methods)
+-- 4. numbers[1]:| (should show number methods if any)
+-- 5. Inside function, parameter completion should work with types

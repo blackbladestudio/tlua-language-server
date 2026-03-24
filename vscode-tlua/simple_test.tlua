@@ -1,0 +1,7 @@
+-- 测试基本类型推断
+local name: string = "test"
+local age: number = 25
+
+-- 悬停在这些变量上看类型信息
+print(name)
+print(age)

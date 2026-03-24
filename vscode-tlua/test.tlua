@@ -1,0 +1,10 @@
+-- Simple test for TypingLua
+local message: string = "Hello World"
+local count: number = 42
+
+function add(a: number, b: number): number
+    return a + b
+end
+
+print(message)
+print(add(count, 10))
