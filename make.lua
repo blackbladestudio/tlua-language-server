@@ -72,10 +72,11 @@ lm:copy "copy_bootstrap" {
     outputs = "bin/main.lua",
 }
 
-lm:msvc_copydll 'copy_vcrt' {
-    type = "vcrt",
-    outputs = "bin",
-}
+-- Note: msvc_copydll disabled for local dev (vcrt DLLs already in system PATH)
+-- lm:msvc_copydll 'copy_vcrt' {
+--     type = "vcrt",
+--     outputs = "bin",
+-- }
 
 lm:phony "all" {
     deps = {
@@ -83,11 +84,6 @@ lm:phony "all" {
         "copy_lua-language-server",
         "copy_bootstrap",
     },
-    windows = {
-        deps = {
-            "copy_vcrt"
-        }
-    }
 }
 
 if lm.notest then
