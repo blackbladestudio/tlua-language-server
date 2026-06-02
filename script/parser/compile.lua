@@ -756,6 +756,442 @@ local function createLocal(obj, attrs)
     return obj
 end
 
+-- ================================================================
+-- Inline type annotation parsing (TypingLua)
+-- Produces doc.type-compatible AST nodes from inline `: type` syntax
+-- ================================================================
+
+local parseInlineType  -- forward declaration
+
+--- Parse a simple type name (number, string, nil, any, table, etc.)
+---@return table?
+local function parseInlineTypeName()
+    local token = Tokens[Index + 1]
+    if not token then
+        return nil
+    end
+    if not CharMapWord[ssub(token, 1, 1)] then
+        return nil
+    end
+    local start  = getPosition(Tokens[Index], 'left')
+    local finish = getPosition(Tokens[Index] + #token - 1, 'right')
+    Index = Index + 2
+    return {
+        type   = 'doc.type.name',
+        start  = start,
+        finish = finish,
+        [1]    = token,
+    }
+end
+
+--- Parse generic sign: <T1, T2>
+---@param node table the base type node
+---@return table
+local function parseInlineTypeSign(node)
+    skipSpace()
+    if Tokens[Index + 1] ~= '<' then
+        return node
+    end
+    local start = node.start
+    Index = Index + 2  -- consume '<'
+    local signs = {}
+    while true do
+        skipSpace()
+        if Tokens[Index + 1] == '>' then
+            break
+        end
+        if not Tokens[Index + 1] then
+            break
+        end
+        local tp = parseInlineType()
+        if tp then
+            signs[#signs+1] = tp
+        end
+        skipSpace()
+        if Tokens[Index + 1] == ',' then
+            Index = Index + 2
+        end
+    end
+    local finish = getPosition(Tokens[Index], 'right')
+    if Tokens[Index + 1] == '>' then
+        finish = getPosition(Tokens[Index], 'right')
+        Index = Index + 2  -- consume '>'
+    end
+    local result = {
+        type   = 'doc.type.sign',
+        start  = start,
+        finish = finish,
+        node   = node,
+        signs  = signs,
+    }
+    node.parent = result
+    for i = 1, #signs do
+        signs[i].parent = result
+    end
+    return result
+end
+
+--- Parse array suffix: []
+---@param node table
+---@return table
+local function parseInlineTypeArray(node)
+    skipSpace()
+    -- check for '[]' - could be two tokens '[' ']' or one token '[]'
+    if Tokens[Index + 1] == '[' then
+        -- peek if next is ']'
+        if Tokens[Index + 3] == ']' then
+            local finish = getPosition(Tokens[Index + 2], 'right')
+            Index = Index + 4  -- consume '[' and ']'
+            local result = {
+                type   = 'doc.type.array',
+                start  = node.start,
+                finish = finish,
+                node   = node,
+            }
+            node.parent = result
+            return result
+        end
+    end
+    return node
+end
+
+--- Parse a function type: fun(params): returnType
+---@return table?
+local function parseInlineFunType()
+    local token = Tokens[Index + 1]
+    if token ~= 'fun' then
+        return nil
+    end
+    local start = getPosition(Tokens[Index], 'left')
+    Index = Index + 2  -- consume 'fun'
+    skipSpace()
+
+    local args = {}
+    if Tokens[Index + 1] == '(' then
+        Index = Index + 2  -- consume '('
+        while true do
+            skipSpace()
+            if Tokens[Index + 1] == ')' then
+                break
+            end
+            if not Tokens[Index + 1] then
+                break
+            end
+            -- Parse arg: name: type or just type
+            local argToken = Tokens[Index + 1]
+            if argToken and CharMapWord[ssub(argToken, 1, 1)] then
+                local argStart = getPosition(Tokens[Index], 'left')
+                local argName = argToken
+                Index = Index + 2
+                skipSpace()
+                local argType
+                if Tokens[Index + 1] == ':' then
+                    Index = Index + 2  -- consume ':'
+                    skipSpace()
+                    argType = parseInlineType()
+                end
+                local argFinish = argType and argType.finish or getPosition(Tokens[Index - 2] + #argName - 1, 'right')
+                args[#args+1] = {
+                    type    = 'doc.type.arg',
+                    start   = argStart,
+                    finish  = argFinish,
+                    name    = {
+                        type   = 'doc.type.arg.name',
+                        start  = argStart,
+                        finish = argStart,
+                        [1]    = argName,
+                    },
+                    extends = argType,
+                }
+            end
+            skipSpace()
+            if Tokens[Index + 1] == ',' then
+                Index = Index + 2
+            end
+        end
+        if Tokens[Index + 1] == ')' then
+            Index = Index + 2  -- consume ')'
+        end
+    end
+
+    -- Parse return type after ':'
+    local returns = {}
+    skipSpace()
+    if Tokens[Index + 1] == ':' then
+        Index = Index + 2  -- consume ':'
+        skipSpace()
+        local retType = parseInlineType()
+        if retType then
+            returns[#returns+1] = retType
+            -- multiple returns separated by ','
+            while Tokens[Index + 1] == ',' do
+                Index = Index + 2
+                skipSpace()
+                local nextRet = parseInlineType()
+                if nextRet then
+                    returns[#returns+1] = nextRet
+                end
+            end
+        end
+    end
+
+    local finish = getPosition(Tokens[Index - 2], 'right')
+    local result = {
+        type    = 'doc.type.function',
+        start   = start,
+        finish  = finish,
+        args    = args,
+        returns = returns,
+    }
+    for i = 1, #args do
+        local a = args[i]
+        a.parent = result
+        if a.name then a.name.parent = a end
+        if a.extends then a.extends.parent = a end
+    end
+    for i = 1, #returns do
+        returns[i].parent = result
+    end
+    return result
+end
+
+--- Parse a single type unit (before union |)
+---@return table?
+local function parseInlineTypeUnit()
+    skipSpace()
+    local token = Tokens[Index + 1]
+    if not token then
+        return nil
+    end
+
+    local result
+
+    -- Parenthesized type: (type)
+    if token == '(' then
+        Index = Index + 2  -- consume '('
+        skipSpace()
+        result = parseInlineType()
+        skipSpace()
+        if Tokens[Index + 1] == ')' then
+            Index = Index + 2  -- consume ')'
+        end
+    -- Table literal type: {key: value} or {type}
+    elseif token == '{' then
+        local start = getPosition(Tokens[Index], 'left')
+        Index = Index + 2  -- consume '{'
+        skipSpace()
+        -- Simple approach: parse as table<K, V> equivalent or array {type}
+        local innerType = parseInlineType()
+        skipSpace()
+        local finish
+        if Tokens[Index + 1] == '}' then
+            finish = getPosition(Tokens[Index], 'right')
+            Index = Index + 2  -- consume '}'
+        else
+            finish = getPosition(Tokens[Index - 2], 'right')
+        end
+        -- Wrap as doc.type.table
+        result = {
+            type   = 'doc.type.table',
+            start  = start,
+            finish = finish,
+            fields = {},
+        }
+        if innerType then
+            -- Treat {T} as array-like table
+            result.fields[#result.fields+1] = {
+                type    = 'doc.type.field',
+                start   = innerType.start,
+                finish  = innerType.finish,
+                name    = {
+                    type   = 'doc.type.name',
+                    start  = innerType.start,
+                    finish = innerType.start,
+                    [1]    = 'integer',
+                },
+                extends = innerType,
+                parent  = result,
+            }
+        end
+    -- Function type: fun(...)
+    elseif token == 'fun' then
+        result = parseInlineFunType()
+    -- Named type
+    elseif CharMapWord[ssub(token, 1, 1)] then
+        result = parseInlineTypeName()
+        if result then
+            -- Check for generic signs <T>
+            result = parseInlineTypeSign(result)
+            -- Check for array suffix []
+            result = parseInlineTypeArray(result)
+        end
+    end
+
+    -- Repeated array suffix: number[][]
+    if result then
+        while true do
+            local prev = result
+            result = parseInlineTypeArray(result)
+            if result == prev then
+                break
+            end
+        end
+    end
+
+    return result
+end
+
+--- Parse a full type expression (union types, optional)
+--- e.g., number | string | nil, string?, number[]
+---@return table?
+parseInlineType = function()
+    local firstUnit = parseInlineTypeUnit()
+    if not firstUnit then
+        return nil
+    end
+
+    local types = { firstUnit }
+    -- Union: check for '|'
+    while true do
+        skipSpace()
+        if Tokens[Index + 1] ~= '|' then
+            break
+        end
+        Index = Index + 2  -- consume '|'
+        skipSpace()
+        local unit = parseInlineTypeUnit()
+        if unit then
+            types[#types+1] = unit
+        end
+    end
+
+    -- Optional: check for '?'
+    local optional = false
+    skipSpace()
+    if Tokens[Index + 1] == '?' then
+        optional = true
+        Index = Index + 2  -- consume '?'
+    end
+
+    local result = {
+        type     = 'doc.type',
+        start    = types[1].start,
+        finish   = types[#types].finish,
+        types    = types,
+        optional = optional or nil,
+    }
+    for i = 1, #types do
+        types[i].parent = result
+    end
+    return result
+end
+
+--- Bind an inline type annotation to a local/global variable
+---@param source table  The 'local' or 'setglobal' AST node
+---@param docType table The doc.type node to bind
+local function bindInlineType(source, docType)
+    if not source or not docType then
+        return
+    end
+    if not source.bindDocs then
+        source.bindDocs = {}
+    end
+    source.bindDocs[#source.bindDocs+1] = docType
+    docType.bindSource = source
+    docType.parent = source
+end
+
+--- Bind inline param type annotations to a function
+---@param func table    The 'function' AST node
+---@param paramName string  The parameter name
+---@param docType table     The doc.type node
+local function bindInlineParam(func, paramName, docType)
+    if not func or not paramName or not docType then
+        return
+    end
+    local docParam = {
+        type    = 'doc.param',
+        start   = docType.start,
+        finish  = docType.finish,
+        parent  = func,
+        param   = {
+            type   = 'doc.param.name',
+            start  = docType.start,
+            finish = docType.start,
+            [1]    = paramName,
+        },
+        extends = docType,
+    }
+    docParam.param.parent = docParam
+    docType.parent = docParam
+    if not func.bindDocs then
+        func.bindDocs = {}
+    end
+    func.bindDocs[#func.bindDocs+1] = docParam
+    docParam.bindSource = func
+
+    -- Also bind to the param source
+    if func.args then
+        for i = 1, #func.args do
+            local arg = func.args[i]
+            if arg[1] == paramName and arg.type == 'local' then
+                if not arg.bindDocs then
+                    arg.bindDocs = {}
+                end
+                arg.bindDocs[#arg.bindDocs+1] = docParam
+                break
+            end
+        end
+    end
+end
+
+--- Bind inline return type annotation to a function
+---@param func table     The 'function' AST node
+---@param docTypes table Array of doc.type nodes
+local function bindInlineReturn(func, docTypes)
+    if not func or not docTypes or #docTypes == 0 then
+        return
+    end
+    local returns = {}
+    for i = 1, #docTypes do
+        local dt = docTypes[i]
+        returns[i] = dt
+        dt.returnIndex = i
+    end
+    local docReturn = {
+        type    = 'doc.return',
+        start   = docTypes[1].start,
+        finish  = docTypes[#docTypes].finish,
+        returns = returns,
+        parent  = func,
+    }
+    for i = 1, #returns do
+        returns[i].parent = docReturn
+    end
+    if not func.bindDocs then
+        func.bindDocs = {}
+    end
+    func.bindDocs[#func.bindDocs+1] = docReturn
+    docReturn.bindSource = func
+end
+
+--- Try to parse an inline type annotation (: type) at current position
+--- Returns the doc.type node or nil if no ':' found
+---@return table?
+local function tryParseInlineTypeAnnotation()
+    skipSpace()
+    if Tokens[Index + 1] ~= ':' then
+        return nil
+    end
+    Index = Index + 2  -- consume ':'
+    skipSpace()
+    return parseInlineType()
+end
+
+-- ================================================================
+-- End of inline type annotation parsing
+-- ================================================================
+
 local function getLocal(name, pos)
     for i = #Chunk, 1, -1 do
         local chunk  = Chunk[i]
@@ -2449,12 +2885,13 @@ local function parseParams(params, isLambda)
             if not params then
                 params = {}
             end
-            params[#params+1] = createLocal {
+            local paramLocal = createLocal {
                 start  = getPosition(Tokens[Index], 'left'),
                 finish = getPosition(Tokens[Index] + #token - 1, 'right'),
                 parent = params,
                 [1]    = token,
             }
+            params[#params+1] = paramLocal
             if hasDots then
                 pushError {
                     type   = 'ARGS_AFTER_DOTS',
@@ -2470,6 +2907,11 @@ local function parseParams(params, isLambda)
                 }
             end
             Index = Index + 2
+            -- TypingLua: inline type annotation for parameter
+            local paramType = tryParseInlineTypeAnnotation()
+            if paramType then
+                paramLocal._inlineType = paramType
+            end
             goto CONTINUE
         end
         skipUnknownSymbol()
@@ -2589,6 +3031,33 @@ local function parseFunction(declareType, isAction)
         end
     else
         missSymbol '('
+    end
+    -- TypingLua: bind inline parameter types and parse return type
+    if func.args then
+        for i = 1, #func.args do
+            local param = func.args[i]
+            if param._inlineType then
+                bindInlineParam(func, param[1], param._inlineType)
+                param._inlineType = nil
+            end
+        end
+    end
+    do
+        local returnType = tryParseInlineTypeAnnotation()
+        if returnType then
+            local returnTypes = { returnType }
+            skipSpace()
+            while Tokens[Index + 1] == ',' do
+                Index = Index + 2  -- consume ','
+                skipSpace()
+                local nextRet = parseInlineType()
+                if nextRet then
+                    returnTypes[#returnTypes+1] = nextRet
+                end
+                skipSpace()
+            end
+            bindInlineReturn(func, returnTypes)
+        end
     end
     parseActions()
     popChunk()
@@ -3054,6 +3523,11 @@ local function parseVarTails(parser, isLocal)
     end
     if isLocal then
         createLocal(second, parseLocalAttrs())
+        -- TypingLua: inline type annotation
+        local inlineType = tryParseInlineTypeAnnotation()
+        if inlineType then
+            bindInlineType(second, inlineType)
+        end
     end
     skipSpace()
     if Tokens[Index + 1] ~= ',' then
@@ -3068,6 +3542,11 @@ local function parseVarTails(parser, isLocal)
     end
     if isLocal then
         createLocal(third, parseLocalAttrs())
+        -- TypingLua: inline type annotation
+        local inlineType = tryParseInlineTypeAnnotation()
+        if inlineType then
+            bindInlineType(third, inlineType)
+        end
     end
     local rest = { third }
     while true do
@@ -3084,6 +3563,11 @@ local function parseVarTails(parser, isLocal)
         end
         if isLocal then
             createLocal(name, parseLocalAttrs())
+            -- TypingLua: inline type annotation
+            local inlineType = tryParseInlineTypeAnnotation()
+            if inlineType then
+                bindInlineType(name, inlineType)
+            end
         end
         rest[#rest+1] = name
     end
@@ -3376,6 +3860,11 @@ local function parseLocal()
     local loc = createLocal(name, parseLocalAttrs())
     loc.locPos = locPos
     loc.effect = maxinteger
+    -- TypingLua: inline type annotation for local variable
+    local inlineType = tryParseInlineTypeAnnotation()
+    if inlineType then
+        bindInlineType(loc, inlineType)
+    end
     pushActionIntoCurrentChunk(loc)
     skipSpace()
     parseMultiVars(loc, parseName, true)
@@ -3490,6 +3979,11 @@ local function parseGlobal()
     end
 
     createGlobalDeclare(glob, glob.attrs)
+    -- TypingLua: inline type annotation for global variable
+    local inlineType = tryParseInlineTypeAnnotation()
+    if inlineType then
+        bindInlineType(glob, inlineType)
+    end
     pushActionIntoCurrentChunk(glob)
     skipSpace()
 

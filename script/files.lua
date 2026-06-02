@@ -818,7 +818,11 @@ end
 ---@param uri uri
 ---@return boolean
 function m.isLua(uri)
-    if util.stringEndWith(uri:lower(), '.lua') then
+    local lower = uri:lower()
+    if util.stringEndWith(lower, '.lua') then
+        return true
+    end
+    if util.stringEndWith(lower, '.tlua') then
         return true
     end
     -- check customed assoc, e.g. `*.lua.txt = *.lua`
