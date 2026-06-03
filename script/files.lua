@@ -633,6 +633,7 @@ function m.compileStateAsync(uri, callback)
         special           = config.get(uri, 'Lua.runtime.special'),
         unicodeName       = config.get(uri, 'Lua.runtime.unicodeName'),
         nonstandardSymbol = util.arrayToHash(config.get(uri, 'Lua.runtime.nonstandardSymbol')),
+        typingLuaEnabled  = config.get(uri, 'Lua.typingLua.enabled'),
     }
 
     ---@type brave.param.compile
@@ -687,6 +688,7 @@ function m.compileState(uri)
         special           = config.get(uri, 'Lua.runtime.special'),
         unicodeName       = config.get(uri, 'Lua.runtime.unicodeName'),
         nonstandardSymbol = util.arrayToHash(config.get(uri, 'Lua.runtime.nonstandardSymbol')),
+        typingLuaEnabled  = config.get(uri, 'Lua.typingLua.enabled'),
     }
 
     local ws     = require 'workspace'

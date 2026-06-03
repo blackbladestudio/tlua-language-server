@@ -806,16 +806,24 @@ local function parseInlineTypeSign(node)
         local tp = parseInlineType()
         if tp then
             signs[#signs+1] = tp
+        else
+            break
         end
         skipSpace()
         if Tokens[Index + 1] == ',' then
             Index = Index + 2
+        elseif Tokens[Index + 1] == '>'
+        or     Tokens[Index + 1] == '>>' then
+            break
+        else
+            break
         end
     end
     local finish = getPosition(Tokens[Index], 'right')
-    if Tokens[Index + 1] == '>' then
+    if Tokens[Index + 1] == '>'
+    or Tokens[Index + 1] == '>>' then
         finish = getPosition(Tokens[Index], 'right')
-        Index = Index + 2  -- consume '>'
+        Index = Index + 2  -- consume '>' or nested '>>' closer
     end
     local result = {
         type   = 'doc.type.sign',
@@ -877,11 +885,38 @@ local function parseInlineFunType()
             if not Tokens[Index + 1] then
                 break
             end
-            -- Parse arg: name: type or just type
-            local argToken = Tokens[Index + 1]
-            if argToken and CharMapWord[ssub(argToken, 1, 1)] then
+            -- Parse vararg: ...
+            if Tokens[Index + 1] == '...' then
                 local argStart = getPosition(Tokens[Index], 'left')
-                local argName = argToken
+                Index = Index + 2  -- consume '...'
+                skipSpace()
+                local argType
+                if Tokens[Index + 1] == ':' then
+                    Index = Index + 2  -- consume ':'
+                    skipSpace()
+                    argType = parseInlineType()
+                end
+                local argFinish = argType and argType.finish or getPosition(Tokens[Index - 2], 'right')
+                args[#args+1] = {
+                    type    = 'doc.type.arg',
+                    start   = argStart,
+                    finish  = argFinish,
+                    name    = {
+                        type   = 'doc.type.arg.name',
+                        start  = argStart,
+                        finish = argStart,
+                        [1]    = '...',
+                    },
+                    extends = argType,
+                }
+                skipSpace()
+                if Tokens[Index + 1] == ',' then
+                    Index = Index + 2
+                end
+            -- Parse arg: name: type or just type
+            elseif CharMapWord[ssub(Tokens[Index + 1], 1, 1)] then
+                local argStart = getPosition(Tokens[Index], 'left')
+                local argName = Tokens[Index + 1]
                 Index = Index + 2
                 skipSpace()
                 local argType
@@ -903,9 +938,12 @@ local function parseInlineFunType()
                     },
                     extends = argType,
                 }
-            end
-            skipSpace()
-            if Tokens[Index + 1] == ',' then
+                skipSpace()
+                if Tokens[Index + 1] == ',' then
+                    Index = Index + 2
+                end
+            else
+                -- Unknown token in arg list, skip it
                 Index = Index + 2
             end
         end
@@ -1086,6 +1124,26 @@ parseInlineType = function()
     return result
 end
 
+--- Register an inline doc node so that luadoc phase can inject it into ast.docs
+---@param docNode table  A doc.type, doc.param, or doc.return node
+local function registerInlineDoc(docNode)
+    if not State.inlineDocs then
+        State.inlineDocs = {}
+    end
+    -- Provide sentinel originalComment to prevent crashes in code
+    -- that iterates ast.docs and accesses doc.originalComment unconditionally
+    if not docNode.originalComment then
+        docNode.originalComment = {
+            type   = 'comment.short',
+            start  = docNode.start,
+            finish = docNode.finish,
+            text   = '',
+            _inline = true,  -- sentinel: this is a TypingLua-generated placeholder
+        }
+    end
+    State.inlineDocs[#State.inlineDocs+1] = docNode
+end
+
 --- Bind an inline type annotation to a local/global variable
 ---@param source table  The 'local' or 'setglobal' AST node
 ---@param docType table The doc.type node to bind
@@ -1099,6 +1157,10 @@ local function bindInlineType(source, docType)
     source.bindDocs[#source.bindDocs+1] = docType
     docType.bindSource = source
     docType.parent = source
+    -- TypingLua: mark source so luadoc's bindDocs() skips any ---@type
+    -- on the same variable (inline annotation takes priority)
+    source._bindedDocType = true
+    registerInlineDoc(docType)
 end
 
 --- Bind inline param type annotations to a function
@@ -1129,6 +1191,7 @@ local function bindInlineParam(func, paramName, docType)
     end
     func.bindDocs[#func.bindDocs+1] = docParam
     docParam.bindSource = func
+    registerInlineDoc(docParam)
 
     -- Also bind to the param source
     if func.args then
@@ -1173,12 +1236,16 @@ local function bindInlineReturn(func, docTypes)
     end
     func.bindDocs[#func.bindDocs+1] = docReturn
     docReturn.bindSource = func
+    registerInlineDoc(docReturn)
 end
 
---- Try to parse an inline type annotation (: type) at current position
---- Returns the doc.type node or nil if no ':' found
+--- Try to parse `: type` inline type annotation at current position
+--- Only active when typingLua is enabled via config
 ---@return table?
 local function tryParseInlineTypeAnnotation()
+    if not State.options.typingLuaEnabled then
+        return nil
+    end
     skipSpace()
     if Tokens[Index + 1] ~= ':' then
         return nil

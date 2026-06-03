@@ -409,6 +409,8 @@ local template = {
     ['Lua.type.inferParamType']             = Type.Boolean >> false,
     ['Lua.type.checkTableShape']            = Type.Boolean >> false,
     ['Lua.type.inferTableSize']             = Type.Integer >> 10,
+    -- TypingLua: enable inline type annotations (: type) in .lua files
+    ['Lua.typingLua.enabled']               = Type.Boolean >> true,
     ['Lua.doc.privateName']                 = Type.Array(Type.String),
     ['Lua.doc.protectedName']               = Type.Array(Type.String),
     ['Lua.doc.packageName']                 = Type.Array(Type.String),

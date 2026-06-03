@@ -88,7 +88,6 @@ m.register {
 m.register {
     'duplicate-doc-alias',
     'undefined-doc-class',
-    'undefined-doc-name',
     'circle-doc-class',
     'undefined-doc-param',
     'duplicate-doc-param',
@@ -100,6 +99,15 @@ m.register {
 } {
     group    = 'luadoc',
     severity = 'Warning',
+    status   = 'Any',
+}
+
+-- TypingLua: undefined type names are errors (both inline and luadoc)
+m.register {
+    'undefined-doc-name',
+} {
+    group    = 'luadoc',
+    severity = 'Error',
     status   = 'Any',
 }
 

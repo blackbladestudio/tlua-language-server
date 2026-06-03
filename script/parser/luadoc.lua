@@ -2356,11 +2356,21 @@ local function luadoc(state)
     ast.docs.start  = ast.start
     ast.docs.finish = ast.finish
 
-    if #ast.docs == 0 then
+    if #ast.docs == 0 and not state.inlineDocs then
         return
     end
 
-    bindDocs(state)
+    if #ast.docs > 0 then
+        bindDocs(state)
+    end
+
+    -- TypingLua: inject inline type annotation nodes from compile phase
+    if state.inlineDocs then
+        for _, doc in ipairs(state.inlineDocs) do
+            ast.docs[#ast.docs+1] = doc
+        end
+        state.inlineDocs = nil
+    end
 end
 
 local function markVirtual(node)

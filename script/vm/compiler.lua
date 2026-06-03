@@ -2329,29 +2329,8 @@ local compilerSwitch = util.switch()
                 end
             end
         end
-        -- TypingLua: fallback for inline type annotations without _globalNode
-        if not source._globalNode and source[1] then
-            local ok, uri = pcall(guide.getUri, source)
-            if not ok then
-                -- Walk up parent chain to find a node with a known root
-                local obj = source
-                while obj do
-                    if obj.bindSource then
-                        ok, uri = pcall(guide.getUri, obj.bindSource)
-                        if ok then break end
-                    end
-                    obj = obj.parent
-                end
-            end
-            if ok and uri then
-                local globalType = vm.getGlobal('type', source[1])
-                if globalType then
-                    globalType:addGet(uri, source)
-                    source._globalNode = globalType
-                    vm.setNode(source, globalType)
-                end
-            end
-        end
+        -- TypingLua: inline type annotations are now handled by compileAst
+        -- via registerInlineDoc injection into ast.docs (see compile.lua/luadoc.lua)
     end)
     : case 'doc.generic.name'
     : call(function (source)
