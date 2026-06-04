@@ -2001,7 +2001,8 @@ local function bindDoc(source, binded)
                 source.bindDocs[#source.bindDocs + 1] = doc
                 if source.args then
                     for _, arg in ipairs(source.args) do
-                        if arg[1] == doc.param[1] then
+                        if arg[1] == doc.param[1]
+                        and not arg._bindedDocParam then
                             bindDocWithSource(doc, arg)
                             break
                         end
@@ -2017,7 +2018,8 @@ local function bindDoc(source, binded)
         or     doc.type == 'doc.generic'
         or     doc.type == 'doc.async'
         or     doc.type == 'doc.nodiscard' then
-            if source.type == 'function' then
+            if source.type == 'function'
+            and not source._bindedDocReturn then
                 bindDocWithSource(doc, source)
                 ok = true
             end

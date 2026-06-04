@@ -1202,6 +1202,9 @@ local function bindInlineParam(func, paramName, docType)
                     arg.bindDocs = {}
                 end
                 arg.bindDocs[#arg.bindDocs+1] = docParam
+                -- TypingLua: mark arg so luadoc's bindDoc() skips ---@param
+                -- on the same parameter (inline annotation takes priority)
+                arg._bindedDocParam = true
                 break
             end
         end
@@ -1237,6 +1240,10 @@ local function bindInlineReturn(func, docTypes)
     func.bindDocs[#func.bindDocs+1] = docReturn
     docReturn.bindSource = func
     registerInlineDoc(docReturn)
+
+    -- TypingLua: mark func so luadoc's bindDoc() skips ---@return
+    -- on the same function (inline annotation takes priority)
+    func._bindedDocReturn = true
 end
 
 --- Try to parse `: type` inline type annotation at current position
