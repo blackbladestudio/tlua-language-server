@@ -199,6 +199,15 @@ local function buildValue(source, sub, used, symbols)
         end
         range      = { range[1], source.value.finish }
     end
+    -- LSP requires selectionRange to be contained in range. Clamp to be safe,
+    -- since misparsed nodes (e.g. `name: type` parsed as `obj:method`) can
+    -- otherwise produce a selectionRange wider than range.
+    if sRange[1] < range[1] then
+        sRange[1] = range[1]
+    end
+    if sRange[2] > range[2] then
+        sRange[2] = range[2]
+    end
     symbols[#symbols+1] = {
         name           = name,
         detail         = table.concat(details),

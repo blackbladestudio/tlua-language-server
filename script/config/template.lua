@@ -409,7 +409,9 @@ local template = {
     ['Lua.type.inferParamType']             = Type.Boolean >> false,
     ['Lua.type.checkTableShape']            = Type.Boolean >> false,
     ['Lua.type.inferTableSize']             = Type.Integer >> 10,
-    -- TypingLua: enable inline type annotations (: type) in .lua files
+    -- TypingLua: deprecated — inline type annotations are now enabled per-file
+    -- by the `---@lua-typing` marker on the first line. This setting is retained
+    -- only to avoid warnings for existing .luarc.json files and has no effect.
     ['Lua.typingLua.enabled']               = Type.Boolean >> true,
     ['Lua.doc.privateName']                 = Type.Array(Type.String),
     ['Lua.doc.protectedName']               = Type.Array(Type.String),

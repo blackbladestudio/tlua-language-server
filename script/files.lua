@@ -633,7 +633,7 @@ function m.compileStateAsync(uri, callback)
         special           = config.get(uri, 'Lua.runtime.special'),
         unicodeName       = config.get(uri, 'Lua.runtime.unicodeName'),
         nonstandardSymbol = util.arrayToHash(config.get(uri, 'Lua.runtime.nonstandardSymbol')),
-        typingLuaEnabled  = config.get(uri, 'Lua.typingLua.enabled'),
+        typingLuaEnabled  = m.hasTypingLuaMarker(file.text),
     }
 
     ---@type brave.param.compile
@@ -688,7 +688,7 @@ function m.compileState(uri)
         special           = config.get(uri, 'Lua.runtime.special'),
         unicodeName       = config.get(uri, 'Lua.runtime.unicodeName'),
         nonstandardSymbol = util.arrayToHash(config.get(uri, 'Lua.runtime.nonstandardSymbol')),
-        typingLuaEnabled  = config.get(uri, 'Lua.typingLua.enabled'),
+        typingLuaEnabled  = m.hasTypingLuaMarker(file.text),
     }
 
     local ws     = require 'workspace'
@@ -816,15 +816,25 @@ function m.getAssoc(uri)
     return m.assocMatcher
 end
 
+--- 检测文件首行是否含 TypingLua 标记，启用内联类型标注语义。
+--- 匹配规则（去前导空白后）：`--` 或 `---`（≥2 个减号）+ 任意空格 + 连续的 `@lua-typing`。
+--- 大小写敏感；`@lua-typing` 不可被空格打断；允许后缀。
+---@param text? string 文件全文
+---@return boolean
+function m.hasTypingLuaMarker(text)
+    if not text or text == '' then
+        return false
+    end
+    local firstLine = text:match('^[^\r\n]*') or ''
+    return firstLine:match('^%s*%-%-+%s*@lua%-typing') ~= nil
+end
+
 --- 判断是否是Lua文件
 ---@param uri uri
 ---@return boolean
 function m.isLua(uri)
     local lower = uri:lower()
     if util.stringEndWith(lower, '.lua') then
-        return true
-    end
-    if util.stringEndWith(lower, '.tlua') then
         return true
     end
     -- check customed assoc, e.g. `*.lua.txt = *.lua`
